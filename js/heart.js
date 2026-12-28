@@ -162,6 +162,10 @@
   let ringList = [];
   let openTimers = [];
   let haloCanvas = null; // заранее нарисованный спрайт ореола
+  let ringCanvas = null; // спрайт мягкого кольца-волны
+  let wordsLayer = null; // слой со словами: перерисовывается редко, масштабируется каждый кадр
+  let layerCtx = null;
+  let lastLayerPaint = -1e9; // время последней перерисовки слоя слов
 
   /* ── Раскладка слов по сердцу ───────────────────────────────────────── */
 
@@ -177,6 +181,15 @@
 
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
+
+    // Слой слов того же размера, что и основной холст.
+    if (!wordsLayer) {
+      wordsLayer = document.createElement("canvas");
+      layerCtx = wordsLayer.getContext("2d");
+    }
+    wordsLayer.width = canvas.width;
+    wordsLayer.height = canvas.height;
+    lastLayerPaint = -1e9; // перерисовать слой на следующем кадре
 
     layoutCount++;
     const rng = mulberry32(CONFIG.seed + layoutCount * 7919);
@@ -355,6 +368,7 @@
 
     haloR = heartH * 0.62;
     if (!haloCanvas) makeHaloSprite();
+    if (!ringCanvas) makeRingSprite();
   }
 
   /* ── Отрисовка ──────────────────────────────────────────────────────── */
@@ -380,47 +394,38 @@
     haloCanvas = sc;
   }
 
-  function render(t, nowMs) {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
+  // Мягкое кольцо-волна: спрайт с радиальным градиентом вместо обводки пути
+  // каждый кадр — рисуется одним drawImage и выглядит нежнее.
+  const RING_PEAK = 0.8; // радиус кольца внутри спрайта (доля от половины)
+  function makeRingSprite() {
+    const size = 256;
+    const sc = document.createElement("canvas");
+    sc.width = size;
+    sc.height = size;
+    const g = sc.getContext("2d");
+    const r = size / 2;
+    const grad = g.createRadialGradient(r, r, 0, r, r, r);
+    grad.addColorStop(0, `rgba(${BRIGHT},0)`);
+    grad.addColorStop(0.62, `rgba(${BRIGHT},0)`);
+    grad.addColorStop(0.74, `rgba(${BRIGHT},0.22)`);
+    grad.addColorStop(RING_PEAK, `rgba(${BRIGHT},0.95)`);
+    grad.addColorStop(0.86, `rgba(${BRIGHT},0.22)`);
+    grad.addColorStop(1, `rgba(${BRIGHT},0)`);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+    ringCanvas = sc;
+  }
 
+  // Слой слов: все видимые фразы со своим мерцанием рисуются на отдельный
+  // холст. Перерисовывается он редко (мерцание медленное), а основной цикл
+  // просто масштабирует готовый слой одним drawImage — очень легко для GPU.
+  function paintWordsLayer(t, nowMs) {
+    if (!layerCtx) return;
     const still = reduced();
+    layerCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    layerCtx.clearRect(0, 0, W, H);
+    layerCtx.globalCompositeOperation = "lighter";
 
-    // Масштаб: плавное появление + сердцебиение + отклик на нажатие.
-    const intro = still ? 1 : easeOut(t / 2.2);
-    const phase = (t % CONFIG.beatSeconds) / CONFIG.beatSeconds;
-    const beat = still ? 0 : thump(phase);
-    const scale =
-      (0.92 + 0.08 * intro) * (1 + 0.022 * beat + 0.07 * beatBoost);
-
-    // Ореол позади сердца (спрайт масштабируется под текущий размер).
-    const glowAlpha = still
-      ? 0.07
-      : 0.055 + 0.05 * beat + 0.09 * Math.min(1, beatBoost);
-    if (haloCanvas) {
-      const R = haloR * scale;
-      ctx.globalAlpha = glowAlpha;
-      ctx.drawImage(haloCanvas, cx - R, cy - R, R * 2, R * 2);
-      ctx.globalAlpha = 1;
-    }
-
-    // Круги-волны после нажатия.
-    if (!still && ringList.length) {
-      const nowS = nowMs / 1000;
-      ringList = ringList.filter((r) => nowS - r.t0 < 1.0);
-      for (const r of ringList) {
-        const p = (nowS - r.t0) / 1.0;
-        ctx.beginPath();
-        ctx.arc(cx, cy, heartH * (0.18 + 0.55 * easeOut(p)), 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(${BRIGHT},${(0.28 * Math.pow(1 - p, 2)).toFixed(3)})`;
-        ctx.lineWidth = 1.2 + 1.6 * (1 - p);
-        ctx.stroke();
-      }
-    }
-
-    // Слова: готовые спрайты (фраза + свечение) складываются аддитивно.
-    // Никаких canvas-фильтров и рисования холста на себя — без белых артефактов.
-    ctx.globalCompositeOperation = "lighter";
     for (const w of words) {
       let shown = 1;
       if (!still) {
@@ -438,17 +443,81 @@
 
       const sp = w.sprite;
       if (!sp) continue;
-      ctx.globalAlpha = shown * level;
-      ctx.drawImage(
-        sp.canvas,
-        cx + (w.x - cx) * scale - sp.pad * scale,
-        cy + (w.y - cy) * scale - sp.textY * scale,
-        sp.w * scale,
-        sp.h * scale
-      );
+      layerCtx.globalAlpha = shown * level;
+      layerCtx.drawImage(sp.canvas, w.x - sp.pad, w.y - sp.textY, sp.w, sp.h);
     }
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "source-over";
+
+    layerCtx.globalAlpha = 1;
+    layerCtx.globalCompositeOperation = "source-over";
+    lastLayerPaint = nowMs;
+  }
+
+  function render(t, nowMs) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    const still = reduced();
+
+    // Масштаб: плавное появление + сердцебиение + отклик на нажатие.
+    const intro = still ? 1 : easeOut(t / 2.2);
+    const phase = (t % CONFIG.beatSeconds) / CONFIG.beatSeconds;
+    const beat = still ? 0 : thump(phase);
+    const scale =
+      (0.92 + 0.08 * intro) * (1 + 0.022 * beat + 0.06 * beatBoost);
+
+    // Слой слов перерисовываем редко: во время сборки ~20 раз в секунду,
+    // после — ~10 раз. Масштаб и сердцебиение при этом идут каждый кадр.
+    const assembling = !still && t < CONFIG.revealSeconds + 1.6;
+    const layerEvery = still ? Infinity : assembling ? 50 : 100;
+    if (still || nowMs - lastLayerPaint >= layerEvery) {
+      paintWordsLayer(t, nowMs);
+    }
+
+    // Ореол позади сердца (спрайт масштабируется под текущий размер).
+    const glowAlpha = still
+      ? 0.07
+      : 0.055 + 0.05 * beat + 0.09 * Math.min(1, beatBoost);
+    if (haloCanvas) {
+      const R = haloR * scale;
+      ctx.globalAlpha = glowAlpha;
+      ctx.drawImage(haloCanvas, cx - R, cy - R, R * 2, R * 2);
+      ctx.globalAlpha = 1;
+    }
+
+    // Мягкие кольца-волны от нажатий.
+    if (!still && ringList.length && ringCanvas) {
+      const nowS = nowMs / 1000;
+      ringList = ringList.filter((r) => nowS - r.t0 < 0.9);
+      if (ringList.length) {
+        ctx.globalCompositeOperation = "lighter";
+        for (const r of ringList) {
+          const p = (nowS - r.t0) / 0.9;
+          const radius = heartH * (0.2 + 0.44 * easeOut(p));
+          const half = radius / RING_PEAK;
+          ctx.globalAlpha = 0.6 * Math.pow(1 - p, 2);
+          ctx.drawImage(ringCanvas, cx - half, cy - half, half * 2, half * 2);
+        }
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = "source-over";
+      }
+    }
+
+    // Слова: готовый слой масштабируется одним drawImage вокруг центра сердца.
+    if (wordsLayer && wordsLayer.width > 0) {
+      ctx.globalCompositeOperation = "lighter";
+      ctx.drawImage(
+        wordsLayer,
+        0,
+        0,
+        wordsLayer.width,
+        wordsLayer.height,
+        cx - cx * scale,
+        cy - cy * scale,
+        W * scale,
+        H * scale
+      );
+      ctx.globalCompositeOperation = "source-over";
+    }
   }
 
   /* ── Цикл анимации ──────────────────────────────────────────────────── */
@@ -460,9 +529,9 @@
 
     // Плавный импульс от нажатий: цель мягко затухает, а видимое значение
     // догоняет её — вместо резкого скачка масштаба получается бархатный толчок.
-    beatTarget *= Math.exp(-dt * 2.6);
+    beatTarget *= Math.exp(-dt * 3.0);
     if (beatTarget < 0.001) beatTarget = 0;
-    beatBoost += (beatTarget - beatBoost) * (1 - Math.exp(-dt * 13));
+    beatBoost += (beatTarget - beatBoost) * (1 - Math.exp(-dt * 16));
     if (Math.abs(beatTarget - beatBoost) < 0.001) beatBoost = beatTarget;
 
     render((now - startMs) / 1000, now);
@@ -585,8 +654,8 @@
     if (reduced()) return;
     // Каждое нажатие добавляет импульс к цели; несколько быстрых тыков
     // складываются, но потолок ограничен, чтобы сердце не «дёргалось».
-    beatTarget = Math.min(1.5, beatTarget + 0.95);
-    if (ringList.length > 3) ringList.shift();
+    beatTarget = Math.min(1.35, beatTarget + 0.85);
+    if (ringList.length > 2) ringList.shift();
     ringList.push({ t0: performance.now() / 1000 });
     play();
   }
