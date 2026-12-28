@@ -151,9 +151,10 @@
 
   let opened = false; // подарок открыт, сцена с сердцем активна
   let opening = false; // идёт короткая анимация открытия крышки
+  let heartStarted = false; // пользователь нажал в сцене — сердце начало собираться
   let rafId = 0;
   let running = false;
-  let startMs = 0; // старт сборки сердца: задаётся в момент открытия подарка
+  let startMs = 0; // старт сборки сердца: задаётся в момент нажатия в сцене
   let lastMs = 0;
   let pausedAt = 0;
   let beatBoost = 0;
@@ -393,7 +394,7 @@
   }
 
   function play() {
-    if (running || reduced() || !opened) return;
+    if (running || reduced() || !opened || !heartStarted) return;
     running = true;
     const now = performance.now();
     if (!startMs) startMs = now;
@@ -417,15 +418,20 @@
       stop();
       beatBoost = 0;
       ringList = [];
-      if (opened) render(60, performance.now());
-    } else if (opened) {
+      if (opened && heartStarted) render(60, performance.now());
+    } else if (opened && heartStarted) {
       play();
     }
   }
 
   /* ── Обложка: открыть подарок / вернуться ───────────────────────────── */
 
-  function startHeart() {
+  // Первое нажатие в сцене: запускаем сборку сердца и сердцебиение.
+  function beginHeart() {
+    if (heartStarted) return;
+    heartStarted = true;
+    scene.classList.remove("is-waiting");
+    button.setAttribute("aria-label", "Заставить сердце биться сильнее");
     startMs = 0;
     lastMs = 0;
     pausedAt = 0;
@@ -442,17 +448,22 @@
     opening = true;
     cover.classList.add("is-opening");
 
-    // Даём крышке подпрыгнуть, затем растворяем обложку и запускаем сборку сердца.
+    // Крышка подпрыгивает, обложка растворяется — сцена ждёт нажатия.
     const lead = reduced() ? 0 : 620;
     openTimers.push(
       window.setTimeout(() => {
         opening = false;
         opened = true;
+        heartStarted = false;
         cover.classList.add("is-leaving");
         cover.setAttribute("aria-hidden", "true");
-        scene.classList.add("is-visible");
+        scene.classList.add("is-visible", "is-waiting");
         scene.setAttribute("aria-hidden", "false");
-        startHeart();
+        if (hint) hint.classList.add("is-hidden");
+        button.setAttribute("aria-label", "Нажми, чтобы сердце забилось");
+        // Пока ничего не собирается: держим холст пустым.
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, W, H);
         button.focus({ preventScroll: true });
       }, lead)
     );
@@ -464,6 +475,7 @@
     openTimers = [];
     opened = false;
     opening = false;
+    heartStarted = false;
     stop();
     startMs = 0;
     lastMs = 0;
@@ -472,8 +484,10 @@
     ringList = [];
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    scene.classList.remove("is-visible");
+    scene.classList.remove("is-visible", "is-waiting");
     scene.setAttribute("aria-hidden", "true");
+    if (hint) hint.classList.add("is-hidden");
+    button.setAttribute("aria-label", "Нажми, чтобы сердце забилось");
     cover.classList.remove("is-opening", "is-leaving");
     cover.removeAttribute("aria-hidden");
     if (openGiftBtn) openGiftBtn.focus({ preventScroll: true });
@@ -481,9 +495,13 @@
 
   /* ── События ────────────────────────────────────────────────────────── */
 
-  // Усиленное сердцебиение по клику/тапу по сердцу.
+  // Первое нажатие запускает сердце, следующие — усиливают сердцебиение.
   function trigger() {
     if (!opened || opening) return;
+    if (!heartStarted) {
+      beginHeart();
+      return;
+    }
     if (hint) hint.classList.add("is-hidden");
     if (reduced()) return;
     beatBoost = Math.min(1.4, beatBoost + 1);
@@ -521,7 +539,7 @@
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) stop();
-    else if (opened && !reduced()) play();
+    else if (opened && heartStarted && !reduced()) play();
   });
 
   // Пересчёт при повороте экрана и смене видимой области на мобильных.
@@ -530,7 +548,7 @@
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       setup();
-      if (opened && reduced()) render(60, performance.now());
+      if (opened && heartStarted && reduced()) render(60, performance.now());
     }, 140);
   }
   window.addEventListener("resize", scheduleResize);
@@ -552,7 +570,7 @@
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => {
       setup();
-      if (opened && reduced()) render(60, performance.now());
+      if (opened && heartStarted && reduced()) render(60, performance.now());
     });
   }
 })();

@@ -151,6 +151,57 @@ body {
   }
 }
 
+/* Приглашение нажать: видно после открытия подарка, пока сердце не запущено */
+.tap-prompt {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: 84vw;
+  margin: 0;
+  padding: 0 12px;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  font-size: clamp(15px, 2.3vmin, 19px);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  color: rgba(255, 178, 186, 0.92);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.45s ease, visibility 0.45s ease;
+}
+
+.scene.is-waiting .tap-prompt {
+  opacity: 1;
+  visibility: visible;
+  animation: prompt-breathe 2.4s ease-in-out infinite;
+}
+
+.tap-prompt__heart {
+  width: 30px;
+  height: 30px;
+  color: #ff485c;
+  filter: drop-shadow(0 0 10px rgba(255, 60, 90, 0.55));
+  animation: heart-tick 1.6s ease-in-out infinite;
+}
+
+@keyframes prompt-breathe {
+  0%,
+  100% {
+    opacity: 0.78;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 /* ── Обложка: подарок ────────────────────────────────────────────── */
 
 .cover {
@@ -576,7 +627,13 @@ body {
   .gift,
   .gift__halo,
   .gift__tag,
-  .open-button__heart {
+  .open-button__heart,
+  .tap-prompt__heart {
     animation: none;
+  }
+
+  .scene.is-waiting .tap-prompt {
+    animation: none;
+    opacity: 1;
   }
 }

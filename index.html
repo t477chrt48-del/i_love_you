@@ -22,15 +22,21 @@
 <body>
   <main class="stage">
 
-    <!-- Сцена с сердцем: появляется после открытия подарка -->
+    <!-- Сцена с сердцем: появляется после открытия подарка и ждёт нажатия -->
     <section class="scene" id="scene" aria-label="Сердце из признаний в любви" aria-hidden="true">
-      <button class="heart-button" id="heartButton" type="button" aria-label="Заставить сердце биться сильнее">
+      <button class="heart-button" id="heartButton" type="button" aria-label="Нажми, чтобы сердце забилось">
         <canvas id="heartCanvas" class="heart-canvas" aria-hidden="true"></canvas>
       </button>
       <button class="back-button" id="backButton" type="button">
         <span aria-hidden="true">←</span> К подарку
       </button>
-      <p class="hint" id="hint" aria-hidden="true">нажми на сердце</p>
+      <p class="tap-prompt" id="tapPrompt" aria-hidden="true">
+        <svg class="tap-prompt__heart" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M12 21C5.5 15.8 2 12.4 2 8.7 2 6 4.1 4 6.8 4c2 0 3.8 1.1 5.2 2.9C13.4 5.1 15.2 4 17.2 4 19.9 4 22 6 22 8.7c0 3.7-3.5 7.1-10 12.3Z" fill="currentColor"/>
+        </svg>
+        <span>Нажми, чтобы сердце забилось</span>
+      </p>
+      <p class="hint is-hidden" id="hint" aria-hidden="true">нажми на сердце</p>
     </section>
 
     <!-- Обложка: закрытый подарок -->
@@ -74,7 +80,7 @@
 
         <p class="cover__kicker">Подарок для тебя</p>
         <h1 class="cover__title" id="coverTitle">Внутри спрятано сердечко</h1>
-        <p class="cover__text">Нажми на кнопку — и оно начнёт собираться из признаний в любви на разных языках.</p>
+        <p class="cover__text">Нажми на кнопку — внутри ждёт сердечко из признаний в любви на разных языках.</p>
         <button class="open-button" id="openGift" type="button">
           <svg class="open-button__heart" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M12 21C5.5 15.8 2 12.4 2 8.7 2 6 4.1 4 6.8 4c2 0 3.8 1.1 5.2 2.9C13.4 5.1 15.2 4 17.2 4 19.9 4 22 6 22 8.7c0 3.7-3.5 7.1-10 12.3Z" fill="currentColor"/>
