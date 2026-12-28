@@ -157,16 +157,23 @@
   let startMs = 0; // старт сборки сердца: задаётся в момент нажатия в сцене
   let lastMs = 0;
   let pausedAt = 0;
-  let beatBoost = 0;
+  let beatBoost = 0; // сглаженный импульс сердцебиения (то, что видно)
+  let beatTarget = 0; // цель импульса: растёт от нажатий и плавно затухает
   let ringList = [];
   let openTimers = [];
+  let haloCanvas = null; // заранее нарисованный спрайт ореола
 
   /* ── Раскладка слов по сердцу ───────────────────────────────────────── */
 
   function setup() {
     W = window.innerWidth;
     H = window.innerHeight;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    // На телефонах ограничиваем плотность холста 1.5x: свечение и так мягкое,
+    // а нагрузка на GPU заметно ниже — анимация плавнее.
+    const coarse = !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    const mobile = W < 720 || coarse;
+    dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2);
 
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
@@ -242,34 +249,41 @@
     // со своим свечением. Дальше слова просто штампуются на главный холст —
     // это быстро и одинаково работает во всех браузерах (без ctx.filter).
     const spriteMap = new Map();
-    const glowPad = fs * 0.9;
-    const lineH = fs * 1.5;
     const spriteScale = Math.max(1, dpr);
-    const makeSprite = (text) => {
-      const cssW = Math.ceil(widths.get(text) * fs) + glowPad * 2;
-      const cssH = Math.ceil(lineH) + glowPad * 2;
+    const makeSprite = (text, sizePx) => {
+      const pad = sizePx * 0.9;
+      const lineH = sizePx * 1.5;
+      const cssW = Math.ceil(widths.get(text) * sizePx) + pad * 2;
+      const cssH = Math.ceil(lineH) + pad * 2;
       const sc = document.createElement("canvas");
       sc.width = Math.max(1, Math.round(cssW * spriteScale));
       sc.height = Math.max(1, Math.round(cssH * spriteScale));
       const g = sc.getContext("2d");
       g.scale(spriteScale, spriteScale);
-      g.font = `700 ${fs}px ${CONFIG.fontStack}`;
+      g.font = `700 ${sizePx}px ${CONFIG.fontStack}`;
       g.textAlign = "left";
       g.textBaseline = "middle";
       g.fillStyle = `rgb(${BRIGHT})`;
       g.shadowColor = `rgba(${DEEP},0.85)`;
-      g.shadowBlur = fs * 0.55;
-      g.fillText(text, glowPad, glowPad + lineH / 2);
-      return { canvas: sc, w: cssW, h: cssH, pad: glowPad, textY: glowPad + lineH / 2 };
+      g.shadowBlur = sizePx * 0.55;
+      g.fillText(text, pad, pad + lineH / 2);
+      return { canvas: sc, w: cssW, h: cssH, pad, textY: pad + lineH / 2 };
     };
-    const getSprite = (text) => {
-      let sp = spriteMap.get(text);
+    const getSprite = (text, sizePx) => {
+      const key = text + "|" + sizePx.toFixed(1);
+      let sp = spriteMap.get(key);
       if (!sp) {
-        sp = makeSprite(text);
-        spriteMap.set(text, sp);
+        sp = makeSprite(text, sizePx);
+        spriteMap.set(key, sp);
       }
       return sp;
     };
+
+    // Самая короткая фраза — для узких строк у нижнего кончика сердца.
+    let shortestPhrase = CONFIG.phrases[0];
+    for (const p of CONFIG.phrases) {
+      if (widths.get(p) < widths.get(shortestPhrase)) shortestPhrase = p;
+    }
 
     words = [];
 
@@ -279,10 +293,16 @@
       const rowFromBottom = (rows - 1 - row) / (rows - 1);
 
       for (const [ua, ub] of spansAt(HEART.pts, clamp(yUnit, -0.999, 0.999))) {
-        const left = cx + ua * halfH + edgePad;
-        const right = cx + ub * halfH - edgePad;
+        const rawLeft = cx + ua * halfH;
+        const rawRight = cx + ub * halfH;
+        const rawW = rawRight - rawLeft;
+        if (rawW < fs * 0.5) continue;
+
+        // Чем уже строка, тем меньше боковые отступы — кончик заполняется плотнее.
+        const pad = Math.min(edgePad, rawW * 0.07);
+        const left = rawLeft + pad;
+        const right = rawRight - pad;
         const spanW = right - left;
-        if (spanW < fs * 1.25) continue;
 
         const picked = [];
         let used = 0;
@@ -296,10 +316,18 @@
             if (picked.length === 0 && ++tries < 14) continue;
             break;
           }
-          picked.push({ text, w });
+          picked.push({ text, w, sizePx: fs });
           used += extra + w;
         }
-        if (!picked.length) continue;
+
+        // Узкая строка у нижнего кончика: берём самую короткую фразу и, если
+        // она не помещается, слегка уменьшаем её. Так внизу нет пустых рядов.
+        if (!picked.length) {
+          const w = widths.get(shortestPhrase) * fs;
+          const k = Math.min(1, (spanW * 0.98) / w);
+          if (k < 0.34) continue; // самое остриё кончика — оставляем точку
+          picked.push({ text: shortestPhrase, w: w * k, sizePx: fs * k });
+        }
 
         const wordsW = picked.reduce((s, item) => s + item.w, 0);
         const gaps = picked.length - 1;
@@ -310,7 +338,7 @@
         for (const item of picked) {
           words.push({
             text: item.text,
-            sprite: getSprite(item.text),
+            sprite: getSprite(item.text, item.sizePx),
             x,
             y,
             appear:
@@ -326,12 +354,31 @@
     }
 
     haloR = heartH * 0.62;
+    if (!haloCanvas) makeHaloSprite();
   }
 
   /* ── Отрисовка ──────────────────────────────────────────────────────── */
 
   const BRIGHT = CONFIG.bright.join(",");
   const DEEP = CONFIG.deep.join(",");
+
+  // Маленький спрайт с радиальным градиентом ореола: каждый кадр он просто
+  // масштабируется, вместо создания градиента и заливки всего экрана.
+  function makeHaloSprite() {
+    const size = 256;
+    const sc = document.createElement("canvas");
+    sc.width = size;
+    sc.height = size;
+    const g = sc.getContext("2d");
+    const r = size / 2;
+    const grad = g.createRadialGradient(r, r, 0, r, r, r);
+    grad.addColorStop(0, `rgba(${DEEP},1)`);
+    grad.addColorStop(0.55, `rgba(${DEEP},0.35)`);
+    grad.addColorStop(1, `rgba(${DEEP},0)`);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+    haloCanvas = sc;
+  }
 
   function render(t, nowMs) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -346,16 +393,16 @@
     const scale =
       (0.92 + 0.08 * intro) * (1 + 0.022 * beat + 0.07 * beatBoost);
 
-    // Ореол позади сердца.
+    // Ореол позади сердца (спрайт масштабируется под текущий размер).
     const glowAlpha = still
       ? 0.07
       : 0.055 + 0.05 * beat + 0.09 * Math.min(1, beatBoost);
-    const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, haloR * scale);
-    halo.addColorStop(0, `rgba(${DEEP},${glowAlpha.toFixed(3)})`);
-    halo.addColorStop(0.55, `rgba(${DEEP},${(glowAlpha * 0.35).toFixed(3)})`);
-    halo.addColorStop(1, `rgba(${DEEP},0)`);
-    ctx.fillStyle = halo;
-    ctx.fillRect(0, 0, W, H);
+    if (haloCanvas) {
+      const R = haloR * scale;
+      ctx.globalAlpha = glowAlpha;
+      ctx.drawImage(haloCanvas, cx - R, cy - R, R * 2, R * 2);
+      ctx.globalAlpha = 1;
+    }
 
     // Круги-волны после нажатия.
     if (!still && ringList.length) {
@@ -410,8 +457,13 @@
     if (!running) return;
     const dt = lastMs ? Math.min(0.05, (now - lastMs) / 1000) : 0;
     lastMs = now;
-    beatBoost *= Math.exp(-dt * 4.2);
-    if (beatBoost < 0.001) beatBoost = 0;
+
+    // Плавный импульс от нажатий: цель мягко затухает, а видимое значение
+    // догоняет её — вместо резкого скачка масштаба получается бархатный толчок.
+    beatTarget *= Math.exp(-dt * 2.6);
+    if (beatTarget < 0.001) beatTarget = 0;
+    beatBoost += (beatTarget - beatBoost) * (1 - Math.exp(-dt * 13));
+    if (Math.abs(beatTarget - beatBoost) < 0.001) beatBoost = beatTarget;
 
     render((now - startMs) / 1000, now);
     rafId = requestAnimationFrame(loop);
@@ -441,6 +493,7 @@
     if (reduced()) {
       stop();
       beatBoost = 0;
+      beatTarget = 0;
       ringList = [];
       if (opened && heartStarted) render(60, performance.now());
     } else if (opened && heartStarted) {
@@ -460,6 +513,7 @@
     lastMs = 0;
     pausedAt = 0;
     beatBoost = 0;
+    beatTarget = 0;
     ringList = [];
     if (hint) hint.classList.remove("is-hidden");
     setup(); // свежая раскладка слов на каждое открытие
@@ -505,6 +559,7 @@
     lastMs = 0;
     pausedAt = 0;
     beatBoost = 0;
+    beatTarget = 0;
     ringList = [];
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
@@ -528,7 +583,10 @@
     }
     if (hint) hint.classList.add("is-hidden");
     if (reduced()) return;
-    beatBoost = Math.min(1.4, beatBoost + 1);
+    // Каждое нажатие добавляет импульс к цели; несколько быстрых тыков
+    // складываются, но потолок ограничен, чтобы сердце не «дёргалось».
+    beatTarget = Math.min(1.5, beatTarget + 0.95);
+    if (ringList.length > 3) ringList.shift();
     ringList.push({ t0: performance.now() / 1000 });
     play();
   }
@@ -538,11 +596,24 @@
     openGiftPage();
   });
   if (backButton) backButton.addEventListener("click", closeGift);
-  button.addEventListener("click", trigger);
 
-  // После открытия подарка первый клик в любом месте страницы запускает сердце.
-  document.addEventListener("click", () => {
-    if (!opened || opening || heartStarted) return;
+  // Нажатия ловим сразу на pointerdown — без задержки click, которая
+  // особенно ощущается на телефонах. Первый тап в любом месте сцены запускает
+  // сердце, следующие — усиливают сердцебиение.
+  const hasPointer = "PointerEvent" in window;
+  if (hasPointer) {
+    scene.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (!opened || opening) return;
+      if (backButton && backButton.contains(e.target)) return;
+      trigger();
+    });
+  }
+
+  // Click остаётся для клавиатуры (Enter/Space) и браузеров без PointerEvent;
+  // после уже обработанного pointerdown он не срабатывает повторно.
+  button.addEventListener("click", (e) => {
+    if (hasPointer && e.detail !== 0) return;
     trigger();
   });
 
