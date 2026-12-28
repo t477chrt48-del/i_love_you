@@ -1,0 +1,582 @@
+:root {
+  color-scheme: dark;
+  --ink: #000;
+  --rose: #ff485c;
+  --rose-soft: rgba(255, 120, 134, 0.62);
+  --rose-faint: rgba(255, 130, 145, 0.78);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overscroll-behavior: none;
+  background: var(--ink);
+}
+
+body {
+  overflow: hidden;
+  background: var(--ink);
+  color: #fff;
+  font-family: "Segoe UI", "SF Pro Text", "Helvetica Neue", "Noto Sans", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+
+.stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse 80% 72% at 50% 45%, #14030a 0%, #070107 48%, #000 100%);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* ── Сцена с сердцем ─────────────────────────────────────────────── */
+
+.scene {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.9s ease, visibility 0.9s ease;
+}
+
+.scene.is-visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.heart-button {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.heart-button:focus-visible {
+  outline: 2px solid rgba(255, 96, 116, 0.75);
+  outline-offset: -8px;
+}
+
+.heart-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.back-button {
+  position: absolute;
+  z-index: 3;
+  top: max(16px, calc(env(safe-area-inset-top, 0px) + 12px));
+  left: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border: 1px solid rgba(255, 100, 120, 0.28);
+  border-radius: 999px;
+  background: rgba(20, 4, 10, 0.55);
+  color: rgba(255, 205, 212, 0.82);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.back-button:hover {
+  color: #fff;
+  border-color: rgba(255, 110, 130, 0.6);
+  background: rgba(40, 8, 18, 0.7);
+}
+
+.back-button:focus-visible {
+  outline: 2px solid #ffd2d9;
+  outline-offset: 3px;
+}
+
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: max(22px, calc(env(safe-area-inset-bottom, 0px) + 16px));
+  margin: 0;
+  transform: translateX(-50%);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--rose-soft);
+  pointer-events: none;
+  user-select: none;
+  animation: hint-breathe 2.8s ease-in-out infinite;
+  transition: opacity 0.6s ease, visibility 0.6s;
+}
+
+.hint.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  animation: none;
+}
+
+@keyframes hint-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* ── Обложка: подарок ────────────────────────────────────────────── */
+
+.cover {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 32px 24px max(32px, calc(env(safe-area-inset-bottom, 0px) + 24px));
+  text-align: center;
+  background: radial-gradient(ellipse 80% 70% at 50% 40%, #1a0511 0%, #090109 52%, #000 100%);
+  transition: opacity 0.8s ease, visibility 0.8s ease, transform 0.8s ease;
+}
+
+.cover.is-leaving {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: scale(1.04);
+}
+
+.cover__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 560px;
+  animation: cover-in 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes cover-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Подарок */
+.gift {
+  width: clamp(170px, 32vmin, 250px);
+  height: auto;
+  margin-bottom: clamp(14px, 3vmin, 26px);
+  overflow: visible;
+  filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.55));
+  animation: gift-float 4.2s ease-in-out infinite;
+}
+
+.gift__halo {
+  transform-origin: 120px 128px;
+  animation: halo-pulse 3.2s ease-in-out infinite;
+}
+
+.gift__tag {
+  transform-origin: 120px 146px;
+  animation: tag-beat 1.6s ease-in-out infinite;
+}
+
+.gift__lid {
+  transform-origin: 120px 102px;
+}
+
+.cover.is-opening .gift__lid {
+  animation: lid-jump 0.62s cubic-bezier(0.2, 0.9, 0.3, 1.25) forwards;
+}
+
+.cover.is-opening .gift {
+  animation: none;
+}
+
+.cover.is-opening .gift__halo {
+  animation: halo-burst 0.62s ease-out forwards;
+}
+
+.cover.is-opening .open-button {
+  transform: scale(0.96);
+}
+
+@keyframes gift-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-9px);
+  }
+}
+
+@keyframes halo-pulse {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.07);
+  }
+}
+
+@keyframes tag-beat {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  18% {
+    transform: scale(1.14);
+  }
+  36% {
+    transform: scale(1);
+  }
+  52% {
+    transform: scale(1.09);
+  }
+  70% {
+    transform: scale(1);
+  }
+}
+
+@keyframes lid-jump {
+  0% {
+    transform: translateY(0) rotate(0);
+    opacity: 1;
+  }
+  45% {
+    transform: translateY(-28px) rotate(-9deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-66px) rotate(-20deg);
+    opacity: 0;
+  }
+}
+
+@keyframes halo-burst {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+/* Текст обложки */
+.cover__kicker {
+  margin: 0 0 12px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--rose-faint);
+}
+
+.cover__title {
+  margin: 0 0 14px;
+  max-width: 15ch;
+  font-size: clamp(26px, 5.6vmin, 44px);
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #fff;
+  text-wrap: balance;
+}
+
+.cover__text {
+  margin: 0 0 clamp(22px, 4.5vmin, 34px);
+  max-width: 36ch;
+  font-size: clamp(15px, 2.2vmin, 17px);
+  line-height: 1.55;
+  color: rgba(255, 219, 224, 0.68);
+  text-wrap: pretty;
+}
+
+.open-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 15px 28px 15px 24px;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  font: inherit;
+  font-size: clamp(15px, 2.1vmin, 17px);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: #fff;
+  background: linear-gradient(180deg, #ff5a70 0%, #e02c49 55%, #c31f3c 100%);
+  box-shadow:
+    0 12px 32px rgba(255, 50, 82, 0.34),
+    0 2px 0 rgba(255, 255, 255, 0.22) inset,
+    0 -2px 0 rgba(100, 0, 25, 0.35) inset;
+  transition: transform 0.22s ease, box-shadow 0.22s ease, filter 0.22s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.open-button:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+  box-shadow:
+    0 16px 40px rgba(255, 50, 82, 0.46),
+    0 2px 0 rgba(255, 255, 255, 0.24) inset,
+    0 -2px 0 rgba(100, 0, 25, 0.35) inset;
+}
+
+.open-button:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+.open-button:focus-visible {
+  outline: 2px solid #ffd2d9;
+  outline-offset: 4px;
+}
+
+.open-button__heart {
+  width: 1.15em;
+  height: 1.15em;
+  animation: heart-tick 1.8s ease-in-out infinite;
+}
+
+@keyframes heart-tick {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  14% {
+    transform: scale(1.22);
+  }
+  28% {
+    transform: scale(1);
+  }
+  42% {
+    transform: scale(1.15);
+  }
+  58% {
+    transform: scale(1);
+  }
+}
+
+.noscript {
+  position: absolute;
+  inset: auto 0 50% 0;
+  z-index: 5;
+  margin: 0 auto;
+  max-width: 32ch;
+  padding: 0 20px;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #ffd9de;
+}
+
+/* ── Мобильная версия ────────────────────────────────────────────── */
+
+/* Портретные телефоны */
+@media (max-width: 600px) {
+  .cover {
+    padding: 26px 20px max(30px, calc(env(safe-area-inset-bottom, 0px) + 22px));
+  }
+
+  .gift {
+    width: clamp(150px, 44vw, 215px);
+    margin-bottom: 18px;
+  }
+
+  .cover__kicker {
+    margin-bottom: 10px;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+  }
+
+  .cover__title {
+    max-width: 14ch;
+    margin-bottom: 12px;
+    font-size: clamp(25px, 7.4vw, 34px);
+  }
+
+  .cover__text {
+    max-width: 31ch;
+    margin-bottom: 26px;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .open-button {
+    width: 100%;
+    max-width: 320px;
+    min-height: 54px;
+    justify-content: center;
+    padding: 15px 24px;
+    font-size: 16px;
+  }
+
+  .back-button {
+    top: max(14px, calc(env(safe-area-inset-top, 0px) + 10px));
+    left: 14px;
+    min-height: 44px;
+    padding: 10px 16px;
+    font-size: 14px;
+  }
+
+  .hint {
+    bottom: max(24px, calc(env(safe-area-inset-bottom, 0px) + 18px));
+    font-size: 11px;
+    letter-spacing: 0.14em;
+  }
+}
+
+/* Невысокие портретные экраны (старые и компактные телефоны) */
+@media (max-width: 600px) and (max-height: 660px) {
+  .gift {
+    width: clamp(118px, 34vw, 170px);
+    margin-bottom: 12px;
+  }
+
+  .cover__title {
+    margin-bottom: 10px;
+    font-size: clamp(22px, 6.6vw, 30px);
+  }
+
+  .cover__text {
+    margin-bottom: 18px;
+    font-size: 14px;
+  }
+
+  .open-button {
+    min-height: 50px;
+  }
+}
+
+/* Телефоны в альбомной ориентации: подарок слева, текст справа */
+@media (max-height: 540px) and (orientation: landscape) {
+  .cover {
+    padding: 12px 24px max(12px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .cover__inner {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "gift kicker"
+      "gift title"
+      "gift text"
+      "gift button";
+    column-gap: clamp(18px, 4vw, 34px);
+    align-items: center;
+    text-align: left;
+    max-width: 700px;
+  }
+
+  .gift {
+    grid-area: gift;
+    width: clamp(108px, 32vh, 170px);
+    margin: 0;
+  }
+
+  .cover__kicker {
+    grid-area: kicker;
+    margin-bottom: 6px;
+    font-size: 10px;
+  }
+
+  .cover__title {
+    grid-area: title;
+    max-width: none;
+    margin-bottom: 8px;
+    font-size: clamp(21px, 6vh, 30px);
+  }
+
+  .cover__text {
+    grid-area: text;
+    max-width: 44ch;
+    margin-bottom: 14px;
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  .open-button {
+    grid-area: button;
+    justify-self: start;
+    width: auto;
+    max-width: none;
+    min-height: 44px;
+    padding: 11px 22px;
+    font-size: 15px;
+  }
+
+  .back-button {
+    top: max(10px, calc(env(safe-area-inset-top, 0px) + 8px));
+    left: 12px;
+    min-height: 40px;
+    padding: 8px 14px;
+  }
+
+  .hint {
+    bottom: max(10px, calc(env(safe-area-inset-bottom, 0px) + 6px));
+    font-size: 11px;
+  }
+}
+
+@media (max-height: 480px) and (min-width: 601px) {
+  .hint {
+    bottom: max(10px, env(safe-area-inset-bottom, 0px));
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hint {
+    animation: none;
+    opacity: 0.75;
+  }
+
+  .cover,
+  .scene {
+    transition: none;
+  }
+
+  .cover__inner,
+  .gift,
+  .gift__halo,
+  .gift__tag,
+  .open-button__heart {
+    animation: none;
+  }
+}

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Love Heart — подарок внутри</title>
+  <meta name="description" content="Открой подарок — и сердце начнёт собираться из признаний в любви на разных языках. Интерактивная открытка на HTML, CSS и JavaScript.">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Love Heart">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:title" content="Love Heart — тебя ждёт подарок">
+  <meta property="og:description" content="Нажми «Открыть подарок» — и сердце забьётся, собираясь из слов «Я тебя люблю» на разных языках.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="stage">
+
+    <!-- Сцена с сердцем: появляется после открытия подарка -->
+    <section class="scene" id="scene" aria-label="Сердце из признаний в любви" aria-hidden="true">
+      <button class="heart-button" id="heartButton" type="button" aria-label="Заставить сердце биться сильнее">
+        <canvas id="heartCanvas" class="heart-canvas" aria-hidden="true"></canvas>
+      </button>
+      <button class="back-button" id="backButton" type="button">
+        <span aria-hidden="true">←</span> К подарку
+      </button>
+      <p class="hint" id="hint" aria-hidden="true">нажми на сердце</p>
+    </section>
+
+    <!-- Обложка: закрытый подарок -->
+    <section class="cover" id="cover" aria-labelledby="coverTitle">
+      <div class="cover__inner">
+        <svg class="gift" viewBox="0 0 240 240" aria-hidden="true" focusable="false">
+          <defs>
+            <radialGradient id="giftHalo" cx="50%" cy="52%" r="50%">
+              <stop offset="0%" stop-color="#ff485c" stop-opacity=".4"/>
+              <stop offset="55%" stop-color="#ff485c" stop-opacity=".1"/>
+              <stop offset="100%" stop-color="#ff485c" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="boxFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#3f0e1a"/>
+              <stop offset="100%" stop-color="#17050a"/>
+            </linearGradient>
+            <linearGradient id="lidFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ff5d73"/>
+              <stop offset="100%" stop-color="#b01e39"/>
+            </linearGradient>
+            <linearGradient id="ribbonFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#ff8494"/>
+              <stop offset="100%" stop-color="#d52a46"/>
+            </linearGradient>
+          </defs>
+          <circle class="gift__halo" cx="120" cy="128" r="110" fill="url(#giftHalo)"/>
+          <ellipse cx="120" cy="216" rx="82" ry="8" fill="#000" opacity=".55"/>
+          <g class="gift__box">
+            <rect x="48" y="112" width="144" height="96" rx="14" fill="url(#boxFill)" stroke="#ff485c" stroke-opacity=".5" stroke-width="1.5"/>
+            <rect x="112" y="112" width="16" height="96" fill="url(#ribbonFill)" opacity=".9"/>
+            <path class="gift__tag" d="M120 150c-12-9-19-15-19-24a10 10 0 0 1 19-4 10 10 0 0 1 19 4c0 9-7 15-19 24Z" fill="#ff3e58"/>
+          </g>
+          <g class="gift__lid">
+            <rect x="38" y="86" width="164" height="32" rx="11" fill="url(#lidFill)"/>
+            <rect x="112" y="86" width="16" height="32" fill="#ff8797" opacity=".75"/>
+            <path d="M120 86c-14-26-45-24-45-6 0 10 12 12 45 6Z" fill="#ff5d73"/>
+            <path d="M120 86c14-26 45-24 45-6 0 10-12 12-45 6Z" fill="#ff5d73"/>
+            <circle cx="120" cy="84" r="7" fill="#ffb3bd"/>
+          </g>
+        </svg>
+
+        <p class="cover__kicker">Подарок для тебя</p>
+        <h1 class="cover__title" id="coverTitle">Внутри спрятано сердечко</h1>
+        <p class="cover__text">Нажми на кнопку — и оно начнёт собираться из признаний в любви на разных языках.</p>
+        <button class="open-button" id="openGift" type="button">
+          <svg class="open-button__heart" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M12 21C5.5 15.8 2 12.4 2 8.7 2 6 4.1 4 6.8 4c2 0 3.8 1.1 5.2 2.9C13.4 5.1 15.2 4 17.2 4 19.9 4 22 6 22 8.7c0 3.7-3.5 7.1-10 12.3Z" fill="currentColor"/>
+          </svg>
+          Открыть подарок
+        </button>
+      </div>
+    </section>
+
+    <noscript>
+      <p class="noscript">Этому подарку нужен JavaScript — включите его и обновите страницу.</p>
+    </noscript>
+  </main>
+  <script src="js/heart.js"></script>
+</body>
+</html>
