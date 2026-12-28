@@ -238,6 +238,39 @@
       return p;
     };
 
+    // Спрайты: каждая фраза один раз рисуется на маленьком canvas вместе
+    // со своим свечением. Дальше слова просто штампуются на главный холст —
+    // это быстро и одинаково работает во всех браузерах (без ctx.filter).
+    const spriteMap = new Map();
+    const glowPad = fs * 0.9;
+    const lineH = fs * 1.5;
+    const spriteScale = Math.max(1, dpr);
+    const makeSprite = (text) => {
+      const cssW = Math.ceil(widths.get(text) * fs) + glowPad * 2;
+      const cssH = Math.ceil(lineH) + glowPad * 2;
+      const sc = document.createElement("canvas");
+      sc.width = Math.max(1, Math.round(cssW * spriteScale));
+      sc.height = Math.max(1, Math.round(cssH * spriteScale));
+      const g = sc.getContext("2d");
+      g.scale(spriteScale, spriteScale);
+      g.font = `700 ${fs}px ${CONFIG.fontStack}`;
+      g.textAlign = "left";
+      g.textBaseline = "middle";
+      g.fillStyle = `rgb(${BRIGHT})`;
+      g.shadowColor = `rgba(${DEEP},0.85)`;
+      g.shadowBlur = fs * 0.55;
+      g.fillText(text, glowPad, glowPad + lineH / 2);
+      return { canvas: sc, w: cssW, h: cssH, pad: glowPad, textY: glowPad + lineH / 2 };
+    };
+    const getSprite = (text) => {
+      let sp = spriteMap.get(text);
+      if (!sp) {
+        sp = makeSprite(text);
+        spriteMap.set(text, sp);
+      }
+      return sp;
+    };
+
     words = [];
 
     for (let row = 0; row < rows; row++) {
@@ -277,6 +310,7 @@
         for (const item of picked) {
           words.push({
             text: item.text,
+            sprite: getSprite(item.text),
             x,
             y,
             appear:
@@ -337,15 +371,9 @@
       }
     }
 
-    // Слова.
-    const size = fs * scale;
-    const canBlur = "filter" in ctx;
-    ctx.font = `700 ${size.toFixed(2)}px ${CONFIG.fontStack}`;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = `rgb(${BRIGHT})`;
-    if (!canBlur) ctx.shadowColor = `rgba(${DEEP},0.85)`;
-
+    // Слова: готовые спрайты (фраза + свечение) складываются аддитивно.
+    // Никаких canvas-фильтров и рисования холста на себя — без белых артефактов.
+    ctx.globalCompositeOperation = "lighter";
     for (const w of words) {
       let shown = 1;
       if (!still) {
@@ -361,23 +389,19 @@
       const wave = still ? 1 : smooth((n - 0.12) / 0.6);
       const level = 0.34 + 0.66 * wave;
 
-      ctx.fillStyle = `rgba(${BRIGHT},${(shown * level).toFixed(3)})`;
-      // Браузеры без ctx.filter получают свечение через тень у текста.
-      if (!canBlur) ctx.shadowBlur = size * 0.5 * (0.35 + 0.65 * wave);
-      ctx.fillText(w.text, cx + (w.x - cx) * scale, cy + (w.y - cy) * scale);
+      const sp = w.sprite;
+      if (!sp) continue;
+      ctx.globalAlpha = shown * level;
+      ctx.drawImage(
+        sp.canvas,
+        cx + (w.x - cx) * scale - sp.pad * scale,
+        cy + (w.y - cy) * scale - sp.textY * scale,
+        sp.w * scale,
+        sp.h * scale
+      );
     }
-    if (!canBlur) ctx.shadowBlur = 0;
-
-    // Неоновая дымка: размытая копия уже нарисованного поверх, в режиме «сложение».
-    if (canBlur) {
-      ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = 0.6;
-      ctx.filter = `blur(${(size * 0.38).toFixed(1)}px)`;
-      ctx.drawImage(canvas, 0, 0, canvas.width, canvas.height, 0, 0, W, H);
-      ctx.filter = "none";
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = "source-over";
-    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
   }
 
   /* ── Цикл анимации ──────────────────────────────────────────────────── */
@@ -509,9 +533,18 @@
     play();
   }
 
-  openGiftBtn.addEventListener("click", openGiftPage);
+  openGiftBtn.addEventListener("click", (e) => {
+    e.stopPropagation(); // этот клик открывает подарок, но не запускает сердце
+    openGiftPage();
+  });
   if (backButton) backButton.addEventListener("click", closeGift);
   button.addEventListener("click", trigger);
+
+  // После открытия подарка первый клик в любом месте страницы запускает сердце.
+  document.addEventListener("click", () => {
+    if (!opened || opening || heartStarted) return;
+    trigger();
+  });
 
   // Долгое нажатие на телефоне не должно открывать контекстное меню.
   [openGiftBtn, button, backButton].forEach((el) => {
