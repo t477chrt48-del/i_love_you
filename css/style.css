@@ -185,10 +185,10 @@ body {
 }
 
 .tap-prompt__heart {
-  width: 30px;
-  height: 30px;
+  width: clamp(36px, 6vmin, 52px);
+  height: clamp(36px, 6vmin, 52px);
   color: #ff485c;
-  filter: drop-shadow(0 0 10px rgba(255, 60, 90, 0.55));
+  filter: drop-shadow(0 0 12px rgba(255, 60, 90, 0.6));
   animation: heart-tick 1.6s ease-in-out infinite;
 }
 
